@@ -1,0 +1,180 @@
+{
+  "name": "context-builder",
+  "displayName": "Context Builder",
+  "description": "Build a context string from selected files.",
+  "version": "0.0.1",
+  "publisher": "matheus",
+  "repository": {
+    "type": "git",
+    "url": "https://example.com/context-builder.git"
+  },
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onCommand:contextBuilder.addToContext",
+    "onCommand:contextBuilder.clearContext",
+    "onCommand:contextBuilder.copyContext",
+    "onCommand:contextBuilder.addUrisToContext",
+    "onCommand:contextBuilder.removeFromContext",
+    "onCommand:contextBuilder.getContext",
+    "onCommand:contextBuilder.getContextFiles",
+    "onCommand:contextBuilder.getContextState",
+    "onCommand:contextBuilder.setSortMode",
+    "onView:contextBuilderView"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "contextBuilder.addToContext",
+        "title": "Add to Context",
+        "category": "Context Builder"
+      },
+      {
+        "command": "contextBuilder.clearContext",
+        "title": "Clear Context",
+        "category": "Context Builder"
+      },
+      {
+        "command": "contextBuilder.copyContext",
+        "title": "Copy Context",
+        "category": "Context Builder"
+      },
+      {
+        "command": "contextBuilder.addUrisToContext",
+        "title": "Add URIs to Context (Agent)",
+        "category": "Context Builder"
+      },
+      {
+        "command": "contextBuilder.removeFromContext",
+        "title": "Remove from Context (Agent)",
+        "category": "Context Builder"
+      },
+      {
+        "command": "contextBuilder.getContext",
+        "title": "Get Context (Agent)",
+        "category": "Context Builder"
+      },
+      {
+        "command": "contextBuilder.getContextFiles",
+        "title": "Get Context Files (Agent)",
+        "category": "Context Builder"
+      },
+      {
+        "command": "contextBuilder.getContextState",
+        "title": "Get Context State (Agent)",
+        "category": "Context Builder"
+      },
+      {
+        "command": "contextBuilder.setSortMode",
+        "title": "Set Sort Mode (Agent)",
+        "category": "Context Builder"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "contextBuilder.addToContext",
+          "when": "resourceScheme == file || explorerResourceIsFolder",
+          "group": "7_modification@1"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "contextBuilder.addToContext",
+          "when": "resourceScheme == file",
+          "group": "navigation@99"
+        }
+      ],
+      "editor/title/context": [
+        {
+          "command": "contextBuilder.addToContext",
+          "when": "resourceScheme == file",
+          "group": "navigation@99"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "contextBuilder.copyContext",
+          "when": "view == contextBuilderView",
+          "group": "navigation@1"
+        },
+        {
+          "command": "contextBuilder.clearContext",
+          "when": "view == contextBuilderView",
+          "group": "navigation@2"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "contextBuilder.clearContext"
+        },
+        {
+          "command": "contextBuilder.copyContext"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "secondarySidebar": [
+        {
+          "id": "contextBuilderContainer",
+          "title": "Context Builder",
+          "icon": "media/context-builder.svg"
+        }
+      ]
+    },
+    "views": {
+      "contextBuilderContainer": [
+        {
+          "id": "contextBuilderView",
+          "name": "Context Builder",
+          "type": "webview"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Context Builder",
+      "properties": {
+        "contextBuilder.maxFileSizeKB": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0,
+          "description": "Maximum file size in KB allowed when adding files to context. Set to 0 to disable the limit."
+        },
+        "contextBuilder.maxFilesInContext": {
+          "type": "number",
+          "minimum": 1,
+          "default": 200,
+          "description": "Maximum number of files allowed in the context list."
+        },
+        "contextBuilder.defaultSortMode": {
+          "type": "string",
+          "enum": [
+            "added",
+            "pathAsc",
+            "pathDesc",
+            "sizeAsc",
+            "sizeDesc"
+          ],
+          "default": "added",
+          "description": "Default sorting mode used by Context Builder when no custom sort mode is saved for the workspace."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.9",
+    "@types/vscode": "^1.90.0",
+    "typescript": "^5.5.4"
+  }
+}
