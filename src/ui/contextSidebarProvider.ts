@@ -7,6 +7,8 @@ type IncomingMessage =
   | { type: 'removeFile'; uri: string }
   | { type: 'copyContext' }
   | { type: 'clearContext' }
+  | { type: 'applyAutoContext' }
+  | { type: 'clearAutoContext' }
   | { type: 'setSortMode'; sortMode: string };
 
 const SORT_MODES: ReadonlySet<SortMode> = new Set([
@@ -24,7 +26,7 @@ export class ContextSidebarProvider implements vscode.WebviewViewProvider, vscod
   private readonly storeListener: vscode.Disposable;
 
   constructor(private readonly store: ContextStore) {
-    this.storeListener = this.store.onDidChangeContext(() => {
+    this.storeListener = this.store.onDidChangeState(() => {
       void this.postState();
     });
   }
@@ -78,16 +80,15 @@ export class ContextSidebarProvider implements vscode.WebviewViewProvider, vscod
     }
 
     if (message.type === 'copyContext') {
-      await vscode.env.clipboard.writeText(this.store.getContextString());
-      void vscode.window.showInformationMessage('Context copied to clipboard.');
+      await vscode.commands.executeCommand('contextBuilder.copyContext');
       return;
     }
 
     if (message.type === 'clearContext') {
-      await this.store.clear();
-      void vscode.window.showInformationMessage('Context cleared.');
+      await vscode.commands.executeCommand('contextBuilder.clearContext');
       return;
     }
+    if (message.type === 'applyAutoContext' || message.type === 'clearAutoContext') { await vscode.commands.executeCommand(`contextBuilder.${message.type}`); return; }
 
     if (message.type === 'setSortMode' && this.isSortMode(message.sortMode)) {
       await this.store.setSortMode(message.sortMode);
@@ -111,6 +112,7 @@ export class ContextSidebarProvider implements vscode.WebviewViewProvider, vscod
       sortMode: state.sortMode,
       tokenCount: state.tokenCount,
       context: state.context
+      , autoContextFiles: state.autoContextFiles
     });
   }
 
@@ -261,12 +263,14 @@ export class ContextSidebarProvider implements vscode.WebviewViewProvider, vscod
 <body>
   <div class="header">
     <div class="title">Context Builder</div>
-    <div class="meta" id="meta">0 files | 0 tokens</div>
+    <div class="meta" id="meta">0 files | 0 tokens | 0 auto-context tracked</div>
   </div>
 
   <div class="actions">
     <button id="copyBtn">Copy Context</button>
     <button id="clearBtn" class="secondary">Clear Context</button>
+    <button id="autoContextBtn">Auto-Context</button>
+    <button id="clearAutoContextBtn" class="secondary">Clear Auto-Context</button>
     <label class="sort-wrap" for="sortSelect">
       Sort
       <select id="sortSelect" class="sort-select">
@@ -293,6 +297,8 @@ export class ContextSidebarProvider implements vscode.WebviewViewProvider, vscod
     const contextBox = document.getElementById('contextBox');
     const copyBtn = document.getElementById('copyBtn');
     const clearBtn = document.getElementById('clearBtn');
+    const autoContextBtn = document.getElementById('autoContextBtn');
+    const clearAutoContextBtn = document.getElementById('clearAutoContextBtn');
     const sortSelect = document.getElementById('sortSelect');
 
     copyBtn.addEventListener('click', () => {
@@ -302,6 +308,8 @@ export class ContextSidebarProvider implements vscode.WebviewViewProvider, vscod
     clearBtn.addEventListener('click', () => {
       vscode.postMessage({ type: 'clearContext' });
     });
+    autoContextBtn.addEventListener('click', () => vscode.postMessage({ type: 'applyAutoContext' }));
+    clearAutoContextBtn.addEventListener('click', () => vscode.postMessage({ type: 'clearAutoContext' }));
 
     sortSelect.addEventListener('change', () => {
       vscode.postMessage({ type: 'setSortMode', sortMode: sortSelect.value });
@@ -338,7 +346,7 @@ export class ContextSidebarProvider implements vscode.WebviewViewProvider, vscod
       }
 
       empty.style.display = files.length === 0 ? 'block' : 'none';
-      meta.textContent = files.length + ' files | ' + (state.tokenCount ?? 0) + ' tokens';
+      meta.textContent = files.length + ' files | ' + (state.tokenCount ?? 0) + ' tokens | ' + (Array.isArray(state.autoContextFiles) ? state.autoContextFiles.length : 0) + ' auto-context tracked';
       contextBox.textContent = state.context ?? 'Context Files: ';
 
       const nextSortMode = state.sortMode ?? 'added';

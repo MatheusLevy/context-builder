@@ -19,7 +19,7 @@ export function buildContextXml(files: readonly ContextFile[]): string {
   const blocks = files.map(file => {
     // If the file content already contains a jupyter-notebook XML block,
     // insert it directly without wrapping in <file> tags.
-    if (file.content.includes('<jupyter-notebook')) {
+    if (isSerializedNotebook(file)) {
       return file.content;
     }
 
@@ -28,4 +28,8 @@ export function buildContextXml(files: readonly ContextFile[]): string {
   });
 
   return `${CONTEXT_PREFIX}\n${blocks.join('\n')}`;
+}
+
+function isSerializedNotebook(file: ContextFile): boolean {
+  return file.relativePath.toLowerCase().endsWith('.ipynb') && file.content.trimStart().startsWith('<jupyter-notebook');
 }

@@ -6,9 +6,11 @@ export interface SerializableContextFile {
   size: number;
   name: string;
 }
+export interface SerializableAutoContextFile { uri: string; relativePath: string; name: string; }
 
 export interface ContextStateSnapshot {
   files: SerializableContextFile[];
+  autoContextFiles: SerializableAutoContextFile[];
   sortMode: SortMode;
   tokenCount: number;
   context: string;
@@ -25,6 +27,8 @@ export interface AddUrisToContextResult extends CommandResult {
   duplicates: string[];
   errors: string[];
 }
+export interface TrackAutoContextResult extends CommandResult { tracked: string[]; duplicates: string[]; errors: string[]; }
+export interface ApplyAutoContextResult extends AddUrisToContextResult { trackedCount: number; }
 
 export interface RemoveFromContextResult extends CommandResult {
   removed: string[];

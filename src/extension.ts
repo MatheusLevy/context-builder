@@ -10,6 +10,9 @@ import { registerRemoveFromContextCommand } from './commands/removeFromContext';
 import { registerSetSortModeCommand } from './commands/setSortMode';
 import { ContextStore } from './state/contextStore';
 import { ContextSidebarProvider } from './ui/contextSidebarProvider';
+import { registerAddToAutoContextCommand } from './commands/addToAutoContext';
+import { registerApplyAutoContextCommand } from './commands/applyAutoContext';
+import { registerClearAutoContextCommand } from './commands/clearAutoContext';
 
 export function activate(context: vscode.ExtensionContext): void {
   const store = new ContextStore(context);
@@ -22,6 +25,9 @@ export function activate(context: vscode.ExtensionContext): void {
       webviewOptions: { retainContextWhenHidden: true }
     }),
     registerAddToContextCommand(store, sidebarProvider),
+    registerAddToAutoContextCommand(store, sidebarProvider),
+    registerApplyAutoContextCommand(store),
+    registerClearAutoContextCommand(store),
     registerClearContextCommand(store),
     registerCopyContextCommand(store),
     registerAddUrisToContextCommand(store),
@@ -32,7 +38,7 @@ export function activate(context: vscode.ExtensionContext): void {
     registerSetSortModeCommand(store)
   );
 
-  if (store.getFiles().length > 0) {
+  if (store.getFiles().length > 0 || store.getAutoContextCount() > 0) {
     void sidebarProvider.reveal();
   }
 }

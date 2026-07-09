@@ -5,6 +5,7 @@ import { parseNotebook, buildNotebookXml } from '../core/notebookParser';
 import { countApproximateTokens } from '../core/tokenCounter';
 import {
   AddUrisToContextResult,
+  ApplyAutoContextResult, TrackAutoContextResult, SerializableAutoContextFile,
   ContextStateSnapshot,
   RemoveFromContextResult,
   SerializableContextFile,
@@ -37,6 +38,7 @@ interface AddFileError {
 interface StoredState {
   files: ContextFile[];
   sortMode: SortMode;
+  autoContextUris?: string[];
 }
 
 const SORT_MODES: ReadonlySet<SortMode> = new Set([
@@ -53,9 +55,11 @@ export class ContextStore implements vscode.Disposable {
 
   private files: ContextFile[] = [];
   private sortMode: SortMode = 'added';
+  private autoContextUris: string[] = [];
 
-  readonly onDidChangeContext = this.onDidChangeEmitter.event;
-  readonly onDidChange = this.onDidChangeContext;
+  readonly onDidChangeState = this.onDidChangeEmitter.event;
+  readonly onDidChangeContext = this.onDidChangeState;
+  readonly onDidChange = this.onDidChangeState;
 
   constructor(private readonly context: vscode.ExtensionContext) {
     this.restore();
@@ -116,11 +120,31 @@ export class ContextStore implements vscode.Disposable {
   getSerializableState(): ContextStateSnapshot {
     return {
       files: this.getSerializableFiles(),
+      autoContextFiles: this.getSerializableAutoContextFiles(),
       sortMode: this.sortMode,
       tokenCount: this.getTokenCount(),
       context: this.getContextString()
     };
   }
+  getAutoContextUris(): vscode.Uri[] { return this.autoContextUris.map(value => this.parseUriOrFile(value)); }
+  getAutoContextCount(): number { return this.autoContextUris.length; }
+  getSerializableAutoContextFiles(): SerializableAutoContextFile[] { return this.getAutoContextUris().map(uri => ({ uri: uri.toString(), relativePath: this.toRelativePath(uri), name: this.extractName(this.toRelativePath(uri), uri) })); }
+  async trackAutoContextUris(uris: readonly vscode.Uri[]): Promise<TrackAutoContextResult> {
+    const result: TrackAutoContextResult = { success: true, tracked: [], duplicates: [], errors: [] };
+    const existing = new Set(this.autoContextUris.map(value => this.toStoredComparisonKey(value)));
+    for (const uri of uris) {
+      if (uri.scheme !== 'file') { result.errors.push(`[NON_FILE_SCHEME] ${uri}: Resource is not a local file.`); continue; }
+      const key = this.toComparisonKey(uri);
+      if (existing.has(key)) { result.duplicates.push(uri.toString()); continue; }
+      try { const stat = await vscode.workspace.fs.stat(uri); if ((stat.type & vscode.FileType.File) === 0) { result.errors.push(`[NOT_A_FILE] ${this.displayPath(uri)}: Resource is not a regular file.`); continue; } }
+      catch (error) { result.errors.push(`[STAT_FAILED] ${this.displayPath(uri)}: ${error instanceof Error ? error.message : 'Could not inspect file.'}`); continue; }
+      this.autoContextUris.push(uri.toString()); existing.add(key); result.tracked.push(uri.toString());
+    }
+    if (result.tracked.length) { await this.persist(); this.onDidChangeEmitter.fire(); }
+    return result;
+  }
+  async clearAutoContext(): Promise<void> { if (!this.autoContextUris.length) return; this.autoContextUris = []; await this.persist(); this.onDidChangeEmitter.fire(); }
+  async applyAutoContext(): Promise<ApplyAutoContextResult> { const trackedUris = this.getAutoContextUris(); this.files = []; const result = await this.addFromUrisInternal(trackedUris); await this.persist(); this.onDidChangeEmitter.fire(); return { ...result, trackedCount: trackedUris.length }; }
 
   getSortMode(): SortMode {
     return this.sortMode;
@@ -221,6 +245,12 @@ export class ContextStore implements vscode.Disposable {
   }
 
   async addFromUris(uris: readonly vscode.Uri[]): Promise<AddUrisToContextResult> {
+    const result = await this.addFromUrisInternal(uris);
+    if (result.added.length > 0) { await this.persist(); this.onDidChangeEmitter.fire(); }
+    return result;
+  }
+
+  private async addFromUrisInternal(uris: readonly vscode.Uri[]): Promise<AddUrisToContextResult> {
     const result: AddUrisToContextResult = {
       success: true,
       added: [],
@@ -325,11 +355,6 @@ export class ContextStore implements vscode.Disposable {
       }
     }
 
-    if (result.added.length > 0) {
-      await this.persist();
-      this.onDidChangeEmitter.fire();
-    }
-
     if (result.added.length === 0 && result.duplicates.length === 0 && result.errors.length > 0) {
       result.success = false;
     }
@@ -356,6 +381,7 @@ export class ContextStore implements vscode.Disposable {
     }
 
     this.files = this.sanitizeFiles(raw.files);
+    this.autoContextUris = Array.isArray(raw.autoContextUris) ? raw.autoContextUris.filter(value => typeof value === 'string') : [];
     if (this.isSortMode(raw.sortMode)) {
       this.sortMode = raw.sortMode;
     }
@@ -451,6 +477,7 @@ export class ContextStore implements vscode.Disposable {
     const payload: StoredState = {
       files: this.files,
       sortMode: this.sortMode
+      , autoContextUris: this.autoContextUris
     };
 
     await this.context.workspaceState.update(this.storageKey, payload);

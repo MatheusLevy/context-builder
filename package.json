@@ -18,6 +18,9 @@
   "main": "./out/extension.js",
   "activationEvents": [
     "onCommand:contextBuilder.addToContext",
+    "onCommand:contextBuilder.addToAutoContext",
+    "onCommand:contextBuilder.applyAutoContext",
+    "onCommand:contextBuilder.clearAutoContext",
     "onCommand:contextBuilder.clearContext",
     "onCommand:contextBuilder.copyContext",
     "onCommand:contextBuilder.addUrisToContext",
@@ -40,6 +43,9 @@
         "title": "Clear Context",
         "category": "Context Builder"
       },
+      { "command": "contextBuilder.addToAutoContext", "title": "Auto-Context", "category": "Context Builder" },
+      { "command": "contextBuilder.applyAutoContext", "title": "Apply Auto-Context", "category": "Context Builder" },
+      { "command": "contextBuilder.clearAutoContext", "title": "Clear Auto-Context", "category": "Context Builder" },
       {
         "command": "contextBuilder.copyContext",
         "title": "Copy Context",
@@ -83,6 +89,11 @@
           "when": "resourceScheme == file || explorerResourceIsFolder",
           "group": "7_modification@1"
         }
+        , {
+          "command": "contextBuilder.addToAutoContext",
+          "when": "resourceScheme == file || explorerResourceIsFolder",
+          "group": "7_modification@2"
+        }
       ],
       "editor/context": [
         {
@@ -90,6 +101,7 @@
           "when": "resourceScheme == file",
           "group": "navigation@99"
         }
+        , { "command": "contextBuilder.addToAutoContext", "when": "resourceScheme == file", "group": "navigation@100" }
       ],
       "editor/title/context": [
         {
@@ -97,6 +109,7 @@
           "when": "resourceScheme == file",
           "group": "navigation@99"
         }
+        , { "command": "contextBuilder.addToAutoContext", "when": "resourceScheme == file", "group": "navigation@100" }
       ],
       "view/title": [
         {

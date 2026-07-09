@@ -2,44 +2,7 @@ import * as vscode from 'vscode';
 import { AddUrisToContextResult } from '../types/contextContracts';
 import { ContextStore } from '../state/contextStore';
 import { ContextSidebarProvider } from '../ui/contextSidebarProvider';
-import { collectFolderUris } from '../utils/folderCollector';
-
-function dedupeUris(uris: readonly vscode.Uri[]): vscode.Uri[] {
-  const seen = new Set<string>();
-  const output: vscode.Uri[] = [];
-
-  for (const uri of uris) {
-    const key = uri.toString();
-    if (seen.has(key)) {
-      continue;
-    }
-
-    seen.add(key);
-    output.push(uri);
-  }
-
-  return output;
-}
-
-function collectTargetUris(
-  resource: vscode.Uri | undefined,
-  resources: vscode.Uri[] | undefined
-): vscode.Uri[] {
-  if (Array.isArray(resources) && resources.length > 0) {
-    return dedupeUris(resources);
-  }
-
-  if (resource) {
-    return [resource];
-  }
-
-  const activeUri = vscode.window.activeTextEditor?.document.uri;
-  if (activeUri) {
-    return [activeUri];
-  }
-
-  return [];
-}
+import { collectTargetUris, expandTargetUrisToFiles } from '../utils/contextTargetCollector';
 
 export function registerAddToContextCommand(
   store: ContextStore,
@@ -62,22 +25,7 @@ export function registerAddToContextCommand(
         };
       }
 
-      let uris: vscode.Uri[] = [];
-      for (const selectedUri of selected) {
-        try {
-          const stat = await vscode.workspace.fs.stat(selectedUri);
-          if ((stat.type & vscode.FileType.Directory) !== 0) {
-            const folderFiles = await collectFolderUris(selectedUri);
-            uris = uris.concat(folderFiles);
-          } else {
-            uris.push(selectedUri);
-          }
-        } catch {
-          uris.push(selectedUri);
-        }
-      }
-
-      uris = dedupeUris(uris);
+      const uris = await expandTargetUrisToFiles(selected);
       if (uris.length === 0) {
         void vscode.window.showWarningMessage('No files found in the selected folder.');
         return {
